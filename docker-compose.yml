@@ -1,0 +1,61 @@
+services:
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    container_name: companion-llm
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    volumes:
+      - ./models:/models:ro
+    command:
+      - "-m"
+      - "/models/LFM3-1.7B-Q8_0.gguf"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "-c"
+      - "45000"
+      - "-n"
+      - "-1"
+      - "-np"
+      - "1"
+    networks:
+      - companion-net
+    restart: unless-stopped
+
+  cli:
+    build: ./cli
+    container_name: companion-cli
+    depends_on:
+      - llm
+    stdin_open: true
+    tty: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    environment:
+      - LLM_URL=http://llm:8080/v1/chat/completions
+      - MAX_HISTORY_TURNS=12
+      - AUTO_PIN_EVERY=12
+      - MAX_MEMORY_BULLETS=25
+      - MAX_TOKENS=512
+      - MEMORY_MAX_TOKENS=1024
+    volumes:
+      - ./state/persona.md:/state/persona.md:ro
+      - ./state:/state:rw
+    networks:
+      - companion-net
+    command: ["sleep", "infinity"]
+
+networks:
+  companion-net:
+    internal: true

@@ -1,0 +1,5 @@
+/state/sessions/*
+/state/memory_pinned.md.bak
+/state/memory_pinned.md
+/models/*
+
