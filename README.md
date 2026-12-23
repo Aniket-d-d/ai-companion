@@ -1,56 +1,155 @@
-# Maya — Context-Engineered AI Companion (LFM3 1.7B)
+# Maya — Private, Local-First AI Companion
 
-An experimental conversational AI project exploring how to make a **1.7B Small Language Model (Liquid AI LFM3)** hold natural, emotionally grounded, human-like text conversations—without relying on massive frontier models or bloated system prompts.
+A private, air-gapped, terminal-based AI companion running **100% locally** on a MacBook Air using `llama.cpp`, `LFM3-1.7B-Q8_0`, hardened Docker networking, and a mouse-interactive **Textual** TUI.
 
-## Why This Project?
+Built to explore real-world AI systems engineering: **Context Engineering**, **Dual-Pass Inference**, **Reasoning-Trace Streaming (SSE)**, **Human-in-the-Loop (HITL) Memory Curation**, and **Zero-Egress Deployment**.
 
-Frontier models can brute-force persona instructions. Small Language Models (SLMs) cannot. On a 1.7B parameter model with a 40K context window, verbose system prompts cause instruction drift, robotic "therapy-speak," and markdown formatting leaks.
+---
 
-This project treats building a virtual girlfriend ("Maya") as a practical **Context Engineering** and **Persona Alignment** problem: translating real-world relationship psychology into a lean, high-signal `persona.md` that keeps a tiny model consistently in character.
+## ✨ Key Features
 
-## Key Engineering Focus Areas
+* **Air-Gapped / Zero-Egress Inference:** Runs inside an isolated Docker network (`internal: true`) with read-only filesystems and least-privilege container separation—no cloud APIs, no internet access, zero data leaks.
+* **High-Context Local Serving:** Powered by `llama.cpp` serving `LFM3-1.7B-Q8_0.gguf` with a **45,000-token context window** (`-c 45000`, `-n -1`, `-np 1`) for deep reasoning without premature truncation.
+* **Real-Time Reasoning-Trace Streaming (SSE):** Uses `stream: True` to parse Server-Sent Events live, displaying a clickable **`▸ Thinking...` / `▾ Thought`** dropdown in italic muted grey *before* Maya's reply finishes.
+* **Mouse-Interactive Terminal UI:** Built with **Textual** featuring rounded borders, styled user/Maya/system message cards, scrollable chat history, and collapsible reasoning traces.
+* **Human-in-the-Loop (HITL) Memory System:**
+  * Manual memory updates via `/pin <fact>`.
+  * Automated memory extraction every 12 turns using a **dual-pass inference** call (`enable_thinking: False`).
+  * `[y/n]` confirmation prompt before writing changes to `/state/memory_pinned.md`.
+  * Automatic safety backups saved to `/state/memory_pinned.md.bak`.
+* **Grounded Persona Engineering:** Enforces natural, realistic texting via `persona.md` with strict hard rules against AI self-identification, markdown formatting in chat, and robotic therapy-speak.
 
-- **Token-Efficient Context Engineering:** Distilled a full relationship psychology guide into a ~350-token system prompt (`persona.md`) so the model retains all behavioral rules without context bloat.
-- **Few-Shot Behavioral Steering:** Used targeted conversational examples to lock in texting cadence (1–3 short sentences, casual tone, no markdown) where abstract rules alone fail on SLMs.
-- **Persona Alignment & Guardrails:** Enforced healthy communication patterns—empathy, direct boundaries, emotional maturity, and independent daily routines—while suppressing default LLM anti-patterns (e.g., passive-aggression, sycophancy, or breaking character).
-- **Grounded Character Design:** Built around a concrete persona (Maya, a remote DevOps engineer with 4+ years of experience working US hours from Nagpur, India) so boundaries, schedules, and everyday banter feel authentic.
+---
 
-## Project Structure
+## 🏗️ Architecture
+
+```text
+┌──────────────────────────────────────────────────────────┐
+│                 Docker Network (internal: true)          │
+│                                                          │
+│  ┌──────────────────────┐      ┌──────────────────────┐  │
+│  │      cli (TUI)       │      │     llm (Server)     │  │
+│  │  Python + Textual    │─────▶│     llama.cpp        │  │
+│  │  - SSE Streaming     │ HTTP │  - LFM3-1.7B-Q8_0    │  │
+│  │  - Memory Curator    │      │  - Context: 45,000   │  │
+│  │  - /state volumes    │      │  - -n -1 / -np 1     │  │
+│  └──────────────────────┘      └──────────────────────┘  │
+└──────────────────────────────────────────────────────────┘
+```
+
+### AI Engineering Concepts Applied
+
+* **Context Engineering:** Dynamically assembling `persona.md` + `memory_pinned.md` + a rolling 12-turn conversation window on every turn.
+* **Token Budgeting & KV-Cache Management:** Managing shared reasoning + output budgets on a tri-hybrid 1.7B model.
+* **Dual-Pass Inference:** Running the same model with thinking *enabled* for dialogue and thinking *disabled* (`chat_template_kwargs: {"enable_thinking": False}`) for structured memory curation.
+* **OpenAI-Compatible API Routing:** Communicating with self-hosted `llama-server` via standard JSON/SSE contracts.
+* **Stateful Memory Persistence:** Moving beyond stateless chat with versioned Markdown memory and session `.jsonl` logging.
+
+---
+
+## 📁 Project Structure
 
 ```text
 .
-├── persona.md        # Compact system prompt + few-shot texting examples
-├── README.md         # Project documentation
-└── ...               # App / inference runner files
+├── docker-compose.yml       # Hardened multi-container orchestration
+├── cli/
+│   ├── Dockerfile           # Python 3.14-slim + requests + textual
+│   └── app.py               # Textual TUI, SSE streaming, memory curation logic
+├── models/
+│   └── LFM3-1.7B-Q8_0.gguf  # Quantized local model weights
+└── state/
+    ├── persona.md           # Maya's identity, schedule, hard rules, few-shot replies
+    ├── memory_pinned.md     # Curated long-term durable memory bullets
+    ├── memory_pinned.md.bak # Automatic safety backup before updates
+    └── sessions/            # Timestamped .jsonl chat logs
 ```
 
-## How `persona.md` Is Structured
+---
 
-1. **Identity:** Concise background, work schedule (afternoon–late evening IST for US standups), and personal interests.
-2. **Hard Rules:** Strict formatting and character guardrails (no AI self-references, no markdown/bullets, no therapy-speak).
-3. **Behavior:** Compressed rules for affection, listening, conflict repair, and boundaries.
-4. **Example Replies:** 4 few-shot exchanges covering venting, work boundaries, affection, and direct communication.
+## 🚀 Getting Started
 
-## Quick Start
+### Prerequisites
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/Aniket-d-d/<repo-name>.git
-   cd <repo-name>
-   ```
-2. Load **Liquid AI LFM3 1.7B** in your preferred local inference runtime (e.g., `llama.cpp`, Ollama, LM Studio, or your custom runner).
-3. Pass `persona.md` as the system prompt.
-4. Recommended decoding settings for natural texting:
-   - **Temperature:** `0.75 – 0.85`
-   - **Repetition Penalty:** `1.05 – 1.1`
+* Docker & Docker Compose
+* `LFM3-1.7B-Q8_0.gguf` placed in your `./models` directory
 
-## Roadmap / Next Experiments
+### 1. Build and Start the Stack
 
-- [ ] **Dynamic State Injection:** Prepend live IST time and Maya's current work/mood state to the system prompt before each turn.
-- [ ] **Rolling Memory (`memory.md`):** Extract key facts, inside jokes, and ongoing events across sessions into a compact memory file.
-- [ ] **Natural Pacing:** Add variable typing delays and multi-bubble message splitting in the chat interface.
-- [ ] **Automated Prompt Evals:** Test edge cases (conflict, venting, boundary pushing) to measure character consistency across prompt iterations.
+```bash
+docker compose up -d --build
+```
 
-## License
+### 2. Launch the Maya TUI
 
-MIT
+```bash
+docker compose exec -it cli python /app/app.py
+```
+
+### 3. Recreate Services After Config Changes
+
+```bash
+# After updating docker-compose.yml (e.g., context size or flags)
+docker compose up -d --force-recreate llm
+
+# After updating cli/app.py or cli/Dockerfile
+docker compose up -d --build --force-recreate cli
+```
+
+---
+
+## ⌨️ Commands
+
+| Command | Description |
+| :--- | :--- |
+| `/pin <fact>` | Rewrite and merge a specific fact into pinned memory (prompts `[y/n]` confirmation). |
+| `/show_mem` | Display the current contents of `/state/memory_pinned.md`. |
+| `/quit` | Exit the Textual chat interface. |
+
+**Tip:** Click directly on **`▸ Thinking...`** / **`▸ Thought`** with your mouse/trackpad (or press `Tab` + `Enter`) to toggle Maya's live reasoning trace open and closed.
+
+---
+
+## ⚙️ Configuration
+
+Environment variables used in `cli/app.py`:
+
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `LLM_URL` | *(required)* | OpenAI-compatible `llama-server` chat completions endpoint |
+| `MAX_HISTORY_TURNS` | `12` | Rolling window of recent turns kept in active context |
+| `AUTO_PIN_EVERY` | `12` | Interval (in turns) to trigger automated memory curation |
+| `MAX_MEMORY_BULLETS` | `25` | Hard cap on durable bullets stored in `memory_pinned.md` |
+
+Key `llama-server` flags in `docker-compose.yml`:
+
+* `-c 45000` — Total context pool (system prompt + pinned memory + history + output)
+* `-n -1` — No artificial per-reply token cap (runs until EOS or context limit)
+* `-np 1` — Single parallel slot to dedicate the full 45K context pool to the active chat
+
+---
+
+## 📝 Memory Curation Philosophy
+
+Rather than dumping raw chat transcripts into the prompt, Maya uses a strict curation pass that keeps **only durable, high-signal facts**:
+
+* Identity & life facts (names, jobs, cities, routines)
+* Stable preferences, dislikes, and comfort habits
+* Explicit boundaries and communication agreements
+* Ongoing multi-day commitments or shared inside jokes
+
+Transient banter, one-off plans, unanswered questions, and redundant style rules already defined in `persona.md` are filtered out.
+
+---
+
+## 🔒 Privacy & Security
+
+* Zero external API calls or telemetry.
+* Docker `internal: true` network blocks outbound internet egress.
+* Read-only container filesystems with explicit volume mounts for `/state`.
+* Automatic `.bak` backups protect against accidental memory overwrites.
+
+---
+
+## 📄 License
+
+MIT — feel free to fork, customize the persona, and adapt the stack for your own local AI experiments.
