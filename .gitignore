@@ -3,3 +3,14 @@
 /state/memory_pinned.md
 /models/*
 
+# macOS
+.DS_Store
+**/.DS_Store
+
+# Environment files
+.env
+.env.*
+
+# Dependencies
+node_modules/
+.gitignore
